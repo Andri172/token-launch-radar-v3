@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Radar — pre-token protocols ranked by implied value, with the held-out error printed next to every claim</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="mast-left">
+    <div class="kicker">TOKEN LAUNCH RADAR · SNAPSHOT <span id="asof">—</span> · DEFILLAMA UNIVERSE ≥ $5M TVL</div>
+    <h1>Which pre-token protocols are worth farming,<br>and what would a token be worth if it launched?</h1>
+    <p class="lede">Ranked rows are peers that record <strong>no token yet</strong>; implied value is
+    <em>value-if-launched × peer token odds</em>, both fitted only to snapshot figures and validated
+    out-of-fold. The error bars are part of the ranking, not a footnote.</p>
+  </div>
+  <div class="accounting" id="accounting" aria-label="Universe accounting"></div>
+</header>
+
+<section class="evidence" aria-label="Held-out evidence">
+  <div class="evidence-head">
+    <span class="evidence-title">HELD-OUT EVIDENCE</span>
+    <span class="evidence-note">stratified 5-fold, out-of-fold predictions; every rate and sibling group recomputed from the training folds only — no leakage</span>
+  </div>
+  <div class="evidence-grid" id="evidence-grid"></div>
+</section>
+
+<nav class="controls" aria-label="Board controls">
+  <label class="ctl search-ctl">Search
+    <input id="f-search" type="search" placeholder="name, category, chain…" autocomplete="off">
+  </label>
+  <label class="ctl">Category
+    <select id="f-category"><option value="">All categories</option></select>
+  </label>
+  <label class="ctl">Chain
+    <select id="f-chain"><option value="">All chains</option></select>
+  </label>
+  <label class="ctl">Verdict
+    <select id="f-verdict">
+      <option value="">Any verdict</option><option>FARM</option><option>MARGINAL</option><option>WAIT</option>
+    </select>
+  </label>
+  <label class="ctl">Min odds
+    <select id="f-odds">
+      <option value="0">Any odds</option><option value="0.2">≥ 20%</option><option value="0.3">≥ 30%</option>
+      <option value="0.5">≥ 50%</option><option value="0.7">≥ 70%</option>
+    </select>
+  </label>
+  <label class="ctl check-ctl"><input id="f-watch" type="checkbox"> Watchlist ★ only</label>
+  <div class="lane-tabs" role="tablist" aria-label="Lane">
+    <button id="tab-ranked" class="lane-tab active" type="button">Ranked pre-token</button>
+    <button id="tab-live" class="lane-tab" type="button">Already-token lane</button>
+    <button id="tab-method" class="lane-tab" type="button">Method &amp; limits</button>
+  </div>
+  <div class="match-count" id="match-count"></div>
+</nav>
+
+<main>
+  <section id="view-ranked">
+    <div class="table-wrap">
+      <table id="board"><colgroup><col class="c-rank"><col class="c-proto"><col class="c-cat"><col class="c-chains"><col class="c-tvl"><col class="c-g7"><col class="c-age"><col class="c-value"><col class="c-odds"><col class="c-implied"><col class="c-band"><col class="c-farm"></colgroup>
+        <thead><tr id="board-head"></tr></thead>
+        <tbody id="board-body"></tbody>
+      </table>
+      <div class="empty" id="board-empty" hidden>No ranked protocol matches these filters. Loosen the odds floor or clear the search.</div>
+    </div>
+    <p class="table-foot">Click any row for its value decomposition, peer cohort chart and full farm plan.
+    Band whiskers are the 10–90% residual range on a log scale; rank ranges are 160 seeded bootstrap refits.
+    ★ = house watchlist (≥ $50M TVL, no token, not a copy product) — all 40 are on the board, none is boosted.</p>
+    <div class="live-strip" id="live-strip"></div>
+  </section>
+
+  <section id="view-live" hidden>
+    <div class="live-head">
+      <h2>Already-token lane — shown, never ranked</h2>
+      <p id="live-summary"></p>
+    </div>
+    <div class="live-cats" id="live-cats"></div>
+    <div class="table-wrap">
+      <table id="live-table">
+        <thead><tr>
+          <th>Protocol</th><th>Category</th><th>Symbol</th><th class="num">Chains</th>
+          <th class="num">TVL</th><th class="num">Recorded market cap</th><th class="num">Mcap / TVL</th>
+        </tr></thead>
+        <tbody id="live-body"></tbody>
+      </table>
+    </div>
+    <p class="table-foot">These protocols already record a token, so the market — not this model — prices them.
+    Keeping them in a separate lane is what makes the ranked board a pre-token board: no launched token can
+    crowd out a launch candidate, and the value model learns from this lane without ranking it.</p>
+  </section>
+
+  <section id="view-method" hidden>
+    <div class="method-grid">
+      <article class="method-card wide">
+        <h2>The claim, in one line</h2>
+        <p class="formula">implied value = value-if-launched × peer token odds</p>
+        <p>Value-if-launched answers “if a token launched at this protocol's current record, what market cap
+        would peer launches suggest?” Peer token odds answer “how often do protocols that look like this one
+        record a token at all?” Multiplying them ranks by risk-adjusted scenario value. It is scenario
+        arithmetic for prioritising farming time — not a prediction that a token or an airdrop exists, and
+        not financial advice.</p>
+      </article>
+
+      <article class="method-card">
+        <h2>Universe accounting</h2>
+        <div id="method-lanes"></div>
+        <p>A launch candidate is a <em>peer</em>: not a wrapped, staked, bridged or CEX copy of a token that
+        already trades, not exchange-branded staking, and not a versioned relisting (a name ending in V2/V3/2.0).
+        The same rule defines the house watchlist, minus its $50M floor — the board ranks peers of every size
+        the snapshot holds, so the watchlist is a floor the board covers, never a ceiling it stops at.</p>
+      </article>
+
+      <article class="method-card">
+        <h2>Value-if-launched</h2>
+        <div id="method-value"></div>
+        <p>Huber-robust ridge regression of log market cap on log TVL (plus age and chain count when that
+        variant wins), fitted to live-token peers whose recorded cap is at least $5M — the snapshot's own
+        TVL floor applied to market cap. Peers with a smaller recorded cap are dead or dust tokens; pricing a
+        future launch off a $60k corpse would answer a different question, so they are counted, excluded,
+        and the all-peer error is printed as a sensitivity check. Three variants compete and the winner is
+        chosen by the geometric mean of its two held-out errors, so a variant must be good on both tests.</p>
+        <div id="method-variants"></div>
+      </article>
+
+      <article class="method-card">
+        <h2>Peer token odds</h2>
+        <div id="method-odds"></div>
+        <p>L2 logistic regression over the whole snapshot predicting “records a token”. Features: log TVL and
+        its square; age as a three-piece hinge (the token rate steps up after ~2.5 years on record — a single
+        linear age term dilutes that step); age-missing; 7-day growth split into up and down parts;
+        growth-missing; chain count, single-chain and 5+-chain flags; the smoothed category token rate;
+        mean/max/min smoothed token rates of the protocol's chains; versioned-name and copy-product flags;
+        name length and word count; smoothed token rates of the words in its name; one-hot flags for the 14
+        largest categories and 15 largest chains; and the <strong>family footprint</strong> — for the brand-stem
+        group (first name word), the slug-stem group and the rarest shared name word: sibling count, the
+        siblings' smoothed token rate, and whether any sibling records a token. A protocol whose siblings
+        already carry a token is part of a token-bearing family; a large family with no token anywhere is
+        evidence the other way. The ablation in the evidence strip shows what removing the family features costs.</p>
+        <div id="method-calibration"></div>
+      </article>
+
+      <article class="method-card">
+        <h2>Farm plans and verdicts</h2>
+        <p>Each plan is generated from the protocol's category playbook, its cheapest listed chain (with a
+        per-chain gas estimate), a capital tier scaled to its TVL ($500–$5,000), a weekly time budget priced
+        at $12/hour, and a 4% annual opportunity cost on parked capital. A lending plan supplies and borrows
+        at low LTV; a DEX plan provides blue-chip liquidity; a basis-trading plan runs a hedged position and
+        logs funding — the steps differ because the products differ, and every plan states its gas, hours,
+        duration and review trigger. The verdict compares total plan cost with a plain expected share: if a
+        token launched at the implied value, 5% of it reached farmers, and participating capital were 2% of
+        TVL, this plan's capital would expect implied × 5% × capital / (2% × TVL). FARM needs that to clear
+        3× cost, MARGINAL 1×. Change the 5% or 2% and verdicts move — they are a budgeting rule, not a promise.</p>
+      </article>
+
+      <article class="method-card">
+        <h2>Limits, stated plainly</h2>
+        <ul class="limits">
+          <li>One frozen snapshot (<span id="method-asof">—</span>). TVL can be mercenary, double-counted across
+          curators, or gone next week; the 7-day change is a single noisy reading.</li>
+          <li>“Records no token” describes the snapshot record, not proof about the protocol. A token may exist
+          unrecorded, be planned, or never come; odds measure peer records, not intent.</li>
+          <li>Launched peers are survivors. Protocols that launched and died below $5M cap are excluded from the
+          value fit, so value-if-launched is the value of a launch that trades at scale — the band and the
+          odds multiplier are how that optimism is charged back.</li>
+          <li>Age is time since DefiLlama listing, a proxy for protocol age. Missing listing dates are common
+          among older protocols, which the model treats as its own signal rather than imputing silently.</li>
+          <li>Farm gas figures are per-chain estimates, not quotes; capital at risk in a farm can be lost to
+          exploits, depegs and liquidations in ways no points programme repays.</li>
+          <li>The reported Brier is the same cross-validation used to pick the L2 strength λ, so read it as a
+          hair optimistic. Folds are stratified and deterministic; the bootstrap uses a fixed seed. Same
+          snapshot in, byte-identical board out.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+</main>
+
+<aside id="detail" hidden aria-label="Protocol detail">
+  <button id="detail-close" type="button" aria-label="Close detail">×</button>
+  <div id="detail-body"></div>
+</aside>
+<div id="detail-scrim" hidden></div>
+
+<footer>
+  <span>Token Radar v3 · implied = value-if-launched × peer token odds · odds are a peer-record model, not a promise</span>
+  <span id="foot-stats"></span>
+</footer>
+
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
